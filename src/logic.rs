@@ -50,8 +50,11 @@ pub fn derive(program: &Program, query: &Term, budget: Budget) -> Result<Design,
         chain: "prolog-hdl".into(),
     };
     let mut subst = BTreeMap::new();
-    if !engine.solve(query, &mut subst, 0)? {
-        return Err(format!("query failed: {query}"));
+    match engine.solve(query, &mut subst, 0)? {
+        Outcome::Success => {}
+        Outcome::Failed { subgoal } => {
+            return Err(format!("query failed: {query}; failing subgoal: {subgoal}"));
+        }
     }
     if engine.nodes.is_empty() {
         return Err("query derived no hardware".into());
@@ -73,13 +76,19 @@ struct Engine<'a> {
     chain: String,
 }
 
+/// Result of one goal. Failure names the bound subgoal that could not be proved.
+enum Outcome {
+    Success,
+    Failed { subgoal: Term },
+}
+
 impl Engine<'_> {
     fn solve(
         &mut self,
         goal: &Term,
         subst: &mut BTreeMap<String, Term>,
         depth: u32,
-    ) -> Result<bool, String> {
+    ) -> Result<Outcome, String> {
         if self.steps >= self.budget.steps {
             return Err(format!(
                 "inference budget exhausted after {} steps",
@@ -93,12 +102,13 @@ impl Engine<'_> {
         let goal = goal.resolve(subst);
         if let Some(node) = hardware_node(&goal)? {
             self.record(&goal, builtin_name(&goal), node);
-            return Ok(true);
+            return Ok(Outcome::Success);
         }
         let Some((functor, arity)) = goal.indicator() else {
             return Err(format!("goal is not callable: {goal}"));
         };
         let clauses = self.clauses.to_vec();
+        let mut failed_subgoal = None;
         for clause in clauses {
             let Some((head_functor, head_arity)) = clause.head.indicator() else {
                 continue;
@@ -122,22 +132,28 @@ impl Engine<'_> {
             let mark_proof = self.proof.len();
             let mark_chain = self.chain.clone();
             self.record_rule(&goal, &functor);
-            let mut ok = true;
+            let mut clause_fail = None;
             for subgoal in &body {
-                if !self.solve(subgoal, &mut trial, depth + 1)? {
-                    ok = false;
-                    break;
+                match self.solve(subgoal, &mut trial, depth + 1)? {
+                    Outcome::Success => {}
+                    Outcome::Failed { subgoal } => {
+                        clause_fail = Some(subgoal);
+                        break;
+                    }
                 }
             }
-            if ok {
+            if clause_fail.is_none() {
                 *subst = trial;
-                return Ok(true);
+                return Ok(Outcome::Success);
             }
+            failed_subgoal = clause_fail;
             self.nodes.truncate(mark_nodes);
             self.proof.truncate(mark_proof);
             self.chain = mark_chain;
         }
-        Ok(false)
+        Ok(Outcome::Failed {
+            subgoal: failed_subgoal.unwrap_or(goal),
+        })
     }
 
     fn record_rule(&mut self, goal: &Term, rule: &str) {

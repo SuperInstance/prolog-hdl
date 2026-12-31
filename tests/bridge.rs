@@ -59,6 +59,47 @@ fn a_loop_hits_the_step_budget() {
 }
 
 #[test]
+fn a_failed_rule_body_names_the_inner_ground_goal() {
+    let source = "\
+:- query(build(a, y)).
+build(A, Y) :-
+    port(A, input, 1),
+    port(Y, output, 1),
+    gate(xor, A, A, Y),
+    wired(Y).
+wired(z).
+";
+    let err = compile(source, None, Budget::default()).unwrap_err();
+    assert!(
+        err.contains("failing subgoal: wired(y)"),
+        "expected the bound inner goal, got {err}"
+    );
+    assert!(
+        !err.contains("failing subgoal: build(a, y)"),
+        "the top query is not the failing subgoal: {err}"
+    );
+    assert!(err.starts_with("query failed:"), "{err}");
+    assert!(!err.contains("budget"), "{err}");
+}
+
+#[test]
+fn a_budget_failure_does_not_call_the_query_false() {
+    let source = ":- query(loop).\nloop :- loop.\n";
+    let err = compile(
+        source,
+        None,
+        Budget {
+            steps: 32,
+            depth: 64,
+        },
+    )
+    .unwrap_err();
+    assert!(err.contains("budget exhausted"), "{err}");
+    assert!(!err.contains("query failed"), "{err}");
+    assert!(!err.contains("false"), "{err}");
+}
+
+#[test]
 fn mux_and_register_lift_back() {
     for source in [
         include_str!("../examples/mux.pl"),

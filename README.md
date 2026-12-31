@@ -79,6 +79,9 @@ Facts, rules, conjunction, atoms, integers, variables, and compounds.
 Unification has an occurs check. Clauses are tried in source order, and
 the first success wins. The default budget is 10,000 steps and depth 64.
 A query such as `loop :- loop.` stops when the budget is exhausted.
+When a query fails, the error names the failing subgoal, with variables
+replaced by the values already bound. Budget exhaustion, a failed query,
+`query derived no hardware`, and a parse error stay distinct.
 
 Cut, lists, and operator syntax are outside this subset.
 
@@ -147,7 +150,7 @@ These crates do not depend on each other. A caller passes text or Booleans from 
 1. Use this crate only when the query derives `port`, `gate`, or `reg`.
 2. Keep the `.proof` file with the `.v` file.
 3. Do not describe the hash chain as a timing or safety proof.
-4. If the query is a fact lookup, use `closed-kb`. This engine reports `query derived no hardware` or `query failed`.
+4. If the query is a fact lookup, use `closed-kb`. This engine reports `query derived no hardware`, or `query failed` with the failing subgoal named.
 5. Read [docs/guide.md](docs/guide.md) and [docs/agents.md](docs/agents.md).
 
 ## License

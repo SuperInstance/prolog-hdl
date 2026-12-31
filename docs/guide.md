@@ -6,7 +6,11 @@ A successful query is not a printed netlist. The engine runs the query, and ever
 
 ## First success
 
-Clauses are tried in source order. The first clause whose head unifies and whose body succeeds wins. A later clause is not tried. Write the hardware rules so the first success is the intended circuit. The battle around fact order matters more in `closed-kb`, which backtracks.
+Clauses are tried in source order. The first clause whose head unifies and whose body succeeds wins. A later clause is tried when a body fails. Write the hardware rules so the first success is the intended circuit. The battle around fact order matters more in `closed-kb`, which backtracks.
+
+## Failed queries
+
+When a query fails, `compile` names the failing subgoal. Variables in that subgoal are replaced by the values already bound. A rule body that cannot prove an inner ground goal reports that inner goal, not only the top query. Step-budget and depth-budget exhaustion stay separate errors and do not call the query false. A successful query that derives no `port`, `gate`, or `reg` still returns `query derived no hardware`. Parse errors stay parse errors.
 
 ## Proof chain
 

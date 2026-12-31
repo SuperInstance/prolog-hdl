@@ -17,7 +17,7 @@
 | Error text | Meaning |
 |---|---|
 | `query derived no hardware` | the query succeeded as logic and produced no port, gate, or register |
-| `query failed: ...` | the query did not succeed; the failing subgoal is not named |
+| `query failed: ...; failing subgoal: ...` | the query did not succeed; the failing subgoal is named with variables replaced by the values already bound |
 | budget exhausted | the search hit the step or depth limit |
 | lift error | the text is outside the emitted subset |
 
