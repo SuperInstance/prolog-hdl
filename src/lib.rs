@@ -3,11 +3,17 @@
 //! Derive a Verilog-2005 module from a bounded Prolog query.
 //!
 //! The query does not print Verilog. It succeeds by deriving ground
-//! hardware goals: ports, gates, and registers. Each of those goals
+//! hardware goals: ports, gates, and registers. `reg/3` is a rising-edge
+//! register with no reset. `reg/4` adds a synchronous active-high reset
+//! that drives Q to 0 on the rising clock. Each of those goals
 //! becomes one IR node and one proof step. The proof is a hash chain.
 //! The Verilog carries the hash of the goal that produced each statement.
-//! The emitted module can be lifted back into the same nodes and written
-//! out as Prolog facts.
+//! After derivation, a legality pass refuses an illegal scalar netlist
+//! and writes no Verilog. Reserved Verilog identifiers are refused,
+//! including the default module name `design`. A legal netlist is not a
+//! timing proof. The SHA-256 chain remains a derivation record. The
+//! emitted module can be lifted back into the same nodes and written out
+//! as Prolog facts.
 //!
 //! ```
 //! use prolog_hdl::{compile, Budget};
@@ -35,6 +41,7 @@
 
 #![forbid(unsafe_code)]
 
+mod legal;
 mod lift;
 mod logic;
 mod lower;
@@ -45,6 +52,7 @@ mod term;
 pub mod ir;
 
 pub use ir::{Design, Direction, Node, ProofStep};
+pub use legal::check;
 pub use lift::{facts, lift};
 pub use logic::{derive, Budget};
 pub use lower::{lower, Lowered};
@@ -62,7 +70,9 @@ pub struct Compiled {
     pub proof: String,
 }
 
-/// Parse `source`, run `query` or the file's own query, and lower the result.
+/// Parse `source`, run `query` or the file's own query, check legality, and lower the result.
+///
+/// An illegal scalar netlist returns an error and writes no Verilog.
 pub fn compile(source: &str, query: Option<&str>, budget: Budget) -> Result<Compiled, String> {
     let program = parse_program(source)?;
     let query = match query {
@@ -73,6 +83,7 @@ pub fn compile(source: &str, query: Option<&str>, budget: Budget) -> Result<Comp
             .ok_or_else(|| "no query: pass one, or add :- query(...).".to_string())?,
     };
     let design = derive(&program, &query, budget)?;
+    check(&design)?;
     let lowered = lower(&design)?;
     Ok(Compiled {
         design,
@@ -101,6 +112,7 @@ pub struct Verilog2005;
 
 impl HdlBackend for Verilog2005 {
     fn emit(&self, design: &Design) -> Result<String, String> {
+        check(design)?;
         Ok(lower(design)?.verilog)
     }
 }

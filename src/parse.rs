@@ -19,6 +19,9 @@ pub struct Clause {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Program {
     /// Module name for the emitted Verilog. Defaults to `design`.
+    ///
+    /// `design` is a Verilog reserved identifier. `compile` refuses that
+    /// default and writes no Verilog.
     pub module: String,
     /// Query to run when the caller does not pass one.
     pub query: Option<Term>,

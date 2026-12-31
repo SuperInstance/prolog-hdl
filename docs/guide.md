@@ -22,11 +22,19 @@ previous_hash | step | rule | goal
 
 The seed string is `prolog-hdl`. The same source and query produce the same tip hash. A changed query can produce the same gates and a different chain, because the recorded goals differ.
 
-The hash shows that this derivation record was produced. It does not show that the Verilog meets a timing limit, that Icarus is correct, or that a board was wired to those port names.
+The hash shows that this derivation record was produced. The SHA-256 chain remains a derivation record. It does not show that the Verilog meets a timing limit, that Icarus is correct, or that a board was wired to those port names.
+
+## Legality
+
+After a successful query, `compile` refuses an illegal scalar netlist and writes no Verilog. The refusals are a Verilog reserved identifier as the module name or as a net name, a repeated port name, two drivers on one wire, an output port with no gate or register driver, a gate or register pin whose width is not 1, and a pin that is neither a port nor a driven internal wire. A missing `:- module(Name).` defaults to `design`, which is reserved, so that compile is refused. Icarus Verilog 12.0 also rejects `logic` as an identifier, and that name is refused. The `reg/4` reset pin is checked with the other register pins. A `reg/4` and a gate must not both drive Q. The half adder, mux, one-bit register, reset register, and play `allow` module stay legal. A legal netlist is not a timing proof.
+
+## Reset register
+
+`reg(D, Q, Clk)` remains a rising-edge register with no reset. `reg(D, Q, Clk, Reset)` adds a scalar reset pin. The reset is synchronous and active-high: the emitted Verilog-2005 samples Reset only on `posedge Clk`. When Reset is 1 on that edge, Q becomes 0. When Reset is 0, Q captures D. Reset does not change Q between clock edges. `lift` recovers `reg/4` from that always block.
 
 ## Lift
 
-`lift` accepts the module form this crate emits. It rebuilds ports, gates, and registers. It drops comments, so the proof hashes do not come back. `facts` writes the lifted nodes as Prolog facts. Rule names stay in the proof file.
+`lift` accepts the module form this crate emits. It rebuilds ports, gates, `reg/3` registers, and `reg/4` reset registers, and it skips internal `wire` declarations. It drops comments, so the proof hashes do not come back. `facts` writes the lifted nodes as Prolog facts, including `reg(D, Q, Clk, Reset)` when the register has a reset. Rule names stay in the proof file.
 
 A foreign line such as `assign y = a;` is outside the lifted subset.
 
@@ -37,8 +45,11 @@ On the Thor used to publish 0.1.0, Icarus Verilog 12.0 simulated:
 - the half adder for all four input pairs
 - the mux for all eight input combinations
 - the register capturing `d` on the rising clock
+- the reset register: a rising clock with reset high drives `q` to 0, and a later clock after reset is released captures `d`
 
-Those simulations check the emitted modules. They are not a placed-and-routed timing report.
+Icarus Verilog 12.0 rejects `module design` and every Verilog-2005 reserved identifier used as a module or port name. It also rejects `logic`. Those names are refused before Verilog is written. Combinational loops, an unused input wider than 1, a clock or reset declared as an output, a combinational internal clock, and a module with only an input port were accepted by that Icarus, so they stay legal. A legal netlist is not a timing proof.
+
+Those simulations check the emitted modules. They are not a placed-and-routed timing report. A legal netlist is not a timing proof.
 
 ## Plugins
 

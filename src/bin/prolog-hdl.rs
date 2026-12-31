@@ -1,7 +1,7 @@
 //! Compile a Prolog hardware query, or lift a module back to facts.
 //!
 //! ```text
-//! prolog-hdl compile FILE [--query GOAL] [--out FILE] [--proof FILE]
+//! prolog-hdl compile FILE [--query GOAL] [--out FILE] [--proof FILE] [--steps N] [--depth N]
 //! prolog-hdl lift FILE
 //! ```
 
@@ -18,7 +18,9 @@ fn main() {
         "compile" => cmd_compile(args.collect()),
         "lift" => cmd_lift(args.collect()),
         _ => {
-            eprintln!("usage: prolog-hdl compile FILE [--query GOAL] [--out FILE] [--proof FILE]");
+            eprintln!(
+                "usage: prolog-hdl compile FILE [--query GOAL] [--out FILE] [--proof FILE] [--steps N] [--depth N]"
+            );
             eprintln!("       prolog-hdl lift FILE");
             2
         }
@@ -34,6 +36,13 @@ fn cmd_compile(args: Vec<String>) -> i32 {
     let query = flag(&args, "--query");
     let out = flag(&args, "--out");
     let proof_path = flag(&args, "--proof");
+    let budget = match budget_from(&args) {
+        Ok(budget) => budget,
+        Err(err) => {
+            eprintln!("{err}");
+            return 2;
+        }
+    };
     let source = match fs::read_to_string(path) {
         Ok(text) => text,
         Err(err) => {
@@ -41,7 +50,7 @@ fn cmd_compile(args: Vec<String>) -> i32 {
             return 2;
         }
     };
-    match compile(&source, query.as_deref(), Budget::default()) {
+    match compile(&source, query.as_deref(), budget) {
         Ok(compiled) => {
             if let Some(path) = out {
                 if let Err(err) = fs::write(&path, &compiled.verilog) {
@@ -100,4 +109,31 @@ fn flag(args: &[String], name: &str) -> Option<String> {
     args.windows(2)
         .find(|pair| pair[0] == name)
         .map(|pair| pair[1].clone())
+}
+
+fn budget_from(args: &[String]) -> Result<Budget, String> {
+    let mut budget = Budget::default();
+    if let Some(value) = required_flag(args, "--steps")? {
+        budget.steps = parse_budget_value("--steps", &value)?;
+    }
+    if let Some(value) = required_flag(args, "--depth")? {
+        budget.depth = parse_budget_value("--depth", &value)?;
+    }
+    Ok(budget)
+}
+
+fn required_flag(args: &[String], name: &str) -> Result<Option<String>, String> {
+    let Some(index) = args.iter().position(|arg| arg == name) else {
+        return Ok(None);
+    };
+    match args.get(index + 1) {
+        Some(value) if !value.starts_with("--") => Ok(Some(value.clone())),
+        _ => Err(format!("{name} needs an integer")),
+    }
+}
+
+fn parse_budget_value(name: &str, value: &str) -> Result<u32, String> {
+    value
+        .parse::<u32>()
+        .map_err(|_| format!("{name} needs an integer, got {value}"))
 }

@@ -1,7 +1,9 @@
 //! Lower a design to Verilog-2005.
 //!
-//! The proof hash of each hardware goal is written beside the statement it
-//! produced. The full chain is also returned as a sidecar text.
+//! After the port list, every gate output and register name that is not
+//! already a port is declared with `wire name;`. The proof hash of each
+//! hardware goal is written beside the statement it produced. The full
+//! chain is also returned as a sidecar text.
 
 use crate::ir::{Design, Node};
 
@@ -40,6 +42,21 @@ pub fn lower(design: &Design) -> Result<Lowered, String> {
     }
     verilog.push_str(");\n");
 
+    let port_names: Vec<&str> = ports.iter().map(|(name, _, _)| *name).collect();
+    let mut declared = Vec::new();
+    for node in &design.nodes {
+        let name = match node {
+            Node::Gate { output, .. } => output.as_str(),
+            Node::Reg { q, .. } => q.as_str(),
+            Node::Port { .. } => continue,
+        };
+        if port_names.contains(&name) || declared.contains(&name) {
+            continue;
+        }
+        declared.push(name);
+        verilog.push_str(&format!("    wire {name};\n"));
+    }
+
     for node in &design.nodes {
         match node {
             Node::Port { .. } => {}
@@ -56,11 +73,23 @@ pub fn lower(design: &Design) -> Result<Lowered, String> {
                 };
                 verilog.push_str(&format!("    assign {output} = {expr};\n"));
             }
-            Node::Reg { d, q, clk } => {
+            Node::Reg { d, q, clk, reset } => {
                 let hash = hash_for_node(design, node).unwrap_or_default();
                 verilog.push_str(&format!("    // proof {hash}\n"));
                 verilog.push_str(&format!("    reg {q}_q;\n"));
-                verilog.push_str(&format!("    always @(posedge {clk}) {q}_q <= {d};\n"));
+                match reset {
+                    None => {
+                        verilog.push_str(&format!("    always @(posedge {clk}) {q}_q <= {d};\n"));
+                    }
+                    Some(rst) => {
+                        // Synchronous active-high reset. Q goes to 0 on the
+                        // rising clock while reset is 1. Verilog-2005.
+                        verilog.push_str(&format!("    always @(posedge {clk}) begin\n"));
+                        verilog.push_str(&format!("        if ({rst}) {q}_q <= 1'b0;\n"));
+                        verilog.push_str(&format!("        else {q}_q <= {d};\n"));
+                        verilog.push_str("    end\n");
+                    }
+                }
                 verilog.push_str(&format!("    assign {q} = {q}_q;\n"));
             }
         }
@@ -85,7 +114,10 @@ fn hash_for_node(design: &Design, node: &Node) -> Option<String> {
             args.push(output.clone());
             format!("gate({})", args.join(", "))
         }
-        Node::Reg { d, q, clk } => format!("reg({d}, {q}, {clk})"),
+        Node::Reg { d, q, clk, reset } => match reset {
+            Some(rst) => format!("reg({d}, {q}, {clk}, {rst})"),
+            None => format!("reg({d}, {q}, {clk})"),
+        },
         Node::Port { .. } => return None,
     };
     design

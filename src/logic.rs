@@ -9,6 +9,7 @@
 //! - `port(Name, Direction, Width)`
 //! - `gate(Op, ...)`
 //! - `reg(D, Q, Clk)`
+//! - `reg(D, Q, Clk, Reset)` — synchronous active-high reset, Q goes to 0
 //!
 //! A builtin succeeds only when its arguments are ground. The successful
 //! goal becomes one IR node and one proof step.
@@ -221,6 +222,16 @@ fn hardware_node(goal: &Term) -> Result<Option<Node>, String> {
                 d: atom(&args[0])?,
                 q: atom(&args[1])?,
                 clk: atom(&args[2])?,
+                reset: None,
+            }))
+        }
+        ("reg", 4) => {
+            require_ground(goal)?;
+            Ok(Some(Node::Reg {
+                d: atom(&args[0])?,
+                q: atom(&args[1])?,
+                clk: atom(&args[2])?,
+                reset: Some(atom(&args[3])?),
             }))
         }
         ("port" | "gate" | "reg", _) => Err(format!("wrong arity for hardware goal {goal}")),

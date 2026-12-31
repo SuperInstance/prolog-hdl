@@ -53,6 +53,10 @@ pub enum Node {
         output: String,
     },
     /// A rising-edge register.
+    ///
+    /// `reg/3` has no reset. `reg/4` uses a synchronous active-high reset:
+    /// on the rising clock, a 1 on `reset` drives `q` to 0. Between clock
+    /// edges, reset does not change `q`.
     Reg {
         /// Data input.
         d: String,
@@ -60,6 +64,8 @@ pub enum Node {
         q: String,
         /// Clock.
         clk: String,
+        /// Synchronous active-high reset pin, or `None` for `reg/3`.
+        reset: Option<String>,
     },
 }
 
