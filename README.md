@@ -4,6 +4,23 @@ Derive a Verilog-2005 module from a bounded Prolog query. The query does
 not print gates. It succeeds by deriving ground hardware goals, and each
 of those goals becomes one netlist node and one proof step.
 
+## Install
+
+```sh
+cargo install prolog-hdl
+```
+
+Library name: `prolog_hdl`.
+
+## Level 1 — compile the half adder
+
+```sh
+prolog-hdl compile examples/half_adder.pl --out half_adder.v --proof half_adder.proof
+prolog-hdl lift half_adder.v
+```
+
+From a checkout:
+
 ```sh
 cargo run --release -- compile examples/half_adder.pl --out half_adder.v --proof half_adder.proof
 cargo run --release -- lift half_adder.v
@@ -97,6 +114,43 @@ directly.
 - No clock-domain check, no timing, no bitstream
 - Lift accepts the emitted subset
 
+## Level 2 — call the library
+
+```rust
+use prolog_hdl::{compile, Budget};
+
+let compiled = compile(source, None, Budget::default()).unwrap();
+assert!(compiled.verilog.contains("module half_adder"));
+```
+
+`query` may be `None` when the source contains `:- query(...).`
+
+## Level 3 — simulate before trusting the module
+
+Emit the Verilog, then simulate the vectors that matter. For the half adder, that is all four input pairs. A matching simulation checks those vectors. It does not replace the proof file, and the proof file does not replace the simulation.
+
+## Level 4 — choose a different crate for a different job
+
+| Job | Crate |
+|---|---|
+| Lift GGA, DPT, or DBT sentences into facts | `nmea-lift` |
+| Query facts and name a missing goal | `closed-kb` |
+| Check a Boolean predicate on every encoding | `frozen-guard` |
+| Hold an output low after a fault tick | `clock-step` |
+| Pack a checked predicate into a table | `const-export` |
+| Derive scalar Verilog from hardware goals | `prolog-hdl` |
+
+These crates do not depend on each other. A caller passes text or Booleans from one to the next.
+
+## For agents
+
+1. Use this crate only when the query derives `port`, `gate`, or `reg`.
+2. Keep the `.proof` file with the `.v` file.
+3. Do not describe the hash chain as a timing or safety proof.
+4. If the query is a fact lookup, use `closed-kb`. This engine reports `query derived no hardware` or `query failed`.
+5. Read [docs/guide.md](docs/guide.md) and [docs/agents.md](docs/agents.md).
+
 ## License
 
 MIT OR Apache-2.0.
+
