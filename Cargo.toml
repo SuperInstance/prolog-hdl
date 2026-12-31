@@ -1,0 +1,24 @@
+[package]
+name = "prolog-hdl"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.77"
+license = "MIT OR Apache-2.0"
+description = "Derive a Verilog-2005 netlist from a bounded Prolog query, keep the proof of each gate, and lift the netlist back into facts."
+readme = "README.md"
+keywords = ["prolog", "verilog", "hdl", "logic"]
+categories = ["development-tools", "hardware-support"]
+repository = "https://github.com/SuperInstance/prolog-hdl"
+
+[lib]
+name = "prolog_hdl"
+path = "src/lib.rs"
+
+[[bin]]
+name = "prolog-hdl"
+path = "src/bin/prolog-hdl.rs"
+
+[dependencies]
+
+[lints.rust]
+unsafe_code = "forbid"
