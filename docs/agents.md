@@ -13,7 +13,7 @@
 
 ## Success
 
-`Compiled` contains `design`, `verilog`, and `proof` text. Each hardware statement in the Verilog carries a proof hash comment.
+`Compiled` contains `design`, `verilog`, and `proof` text. Each hardware statement in the Verilog carries a proof hash comment. The half-adder compile of `examples/half_adder.pl` ends at tip `52199d50d7b30e404e088c6c3de3270b26ae797d82830e28f2677bbb8ff5bb34`. That tip is a derivation record.
 
 ## Failure
 
@@ -42,7 +42,13 @@
 - `reg/3` still lowers to a register with no reset. `reg/4` lowers to a synchronous active-high reset.
 - A legal netlist is not a timing proof.
 - The proof is a derivation record, not a safety certificate. The SHA-256 chain remains a derivation record.
+- The half-adder tip `52199d50d7b30e404e088c6c3de3270b26ae797d82830e28f2677bbb8ff5bb34` is that derivation record.
+- Prolog is not a RAG replacement. A fact lookup belongs in `closed-kb`.
 
 ## Out of scope
 
-ISO Prolog, missing-fact diagnostics, OpenAPI or SQL lifting, bitstream generation, and Quilt endpoint generation. Use `closed-kb` when the job is a query over facts. Use `frozen-guard` when the job is an exhaustive Boolean check.
+ISO Prolog, missing-fact diagnostics, OpenAPI or SQL lifting, bitstream generation, Quilt endpoint generation, and document retrieval. Prolog is not a RAG replacement. Use `closed-kb` when the job is a query over facts. Use `frozen-guard` when the job is an exhaustive Boolean check.
+
+## Does not prove
+
+The SHA-256 chain is a derivation record. A matching half-adder tip does not prove timing, safety, Icarus correctness, or that a board was wired to those port names. A legal netlist is not a timing proof. Icarus agreement is not a placed-and-routed timing report.
