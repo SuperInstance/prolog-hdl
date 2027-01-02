@@ -1,6 +1,6 @@
 //! Netlists that Icarus accepts and that still cannot be one sound synchronous module.
 
-use prolog_hdl::{compile, Budget};
+use prolog_hdl::{check, check_with, compile, compile_with, Budget, Rules};
 
 fn build(goals: &str) -> Result<String, String> {
     let source = format!(":- module(m).\n:- query(build).\nbuild :-\n    {goals}.\n");
@@ -128,4 +128,55 @@ fn a_reset_made_by_a_gate_is_legal() {
 #[test]
 fn a_module_with_no_output_is_refused() {
     refused("port(a, input, 1)", "module m has no output port");
+}
+
+const GATED: &str = ":- module(m).\n:- query(build).\nbuild :-
+    port(clk, input, 1), port(en, input, 1), port(d, input, 1), port(q, output, 1),
+    gate(and, clk, en, gclk), reg(d, q, gclk).\n";
+
+#[test]
+fn a_gated_clock_is_legal_only_when_asked_for() {
+    let allow = Rules {
+        allow_gated_clocks: true,
+    };
+    let refused = compile_with(GATED, None, Budget::default(), Rules::default());
+    assert_eq!(refused.unwrap_err(), "clock gclk is driven by a gate");
+    let built = compile_with(GATED, None, Budget::default(), allow).unwrap();
+    assert!(built.verilog.contains("posedge gclk"), "{}", built.verilog);
+    assert!(check(&built.design).is_err());
+    assert!(check_with(&built.design, allow).is_ok());
+}
+
+#[test]
+fn allowing_gated_clocks_allows_nothing_else() {
+    let allow = Rules {
+        allow_gated_clocks: true,
+    };
+    let source = GATED.replace("gate(and, clk, en, gclk)", "gate(and, gclk, en, gclk)");
+    let err = compile_with(&source, None, Budget::default(), allow).unwrap_err();
+    assert_eq!(err, "combinational loop: gclk -> gclk");
+    let source = GATED.replace(
+        "port(d, input, 1)",
+        "port(d, input, 1), port(gclk, output, 1)",
+    );
+    let err = compile_with(&source, None, Budget::default(), allow).unwrap_err();
+    assert_eq!(err, "clock gclk is an output port");
+}
+
+#[test]
+fn the_command_takes_the_option() {
+    let file = std::env::temp_dir().join(format!("prolog-hdl-gated-{}.pl", std::process::id()));
+    std::fs::write(&file, GATED).unwrap();
+    let run = |extra: &[&str]| {
+        std::process::Command::new(env!("CARGO_BIN_EXE_prolog-hdl"))
+            .arg("compile")
+            .arg(&file)
+            .args(extra)
+            .output()
+            .unwrap()
+    };
+    let (plain, allowed) = (run(&[]), run(&["--allow-gated-clocks"]));
+    std::fs::remove_file(&file).unwrap();
+    assert!(!plain.status.success());
+    assert!(allowed.status.success());
 }

@@ -30,7 +30,7 @@
 | `pin ... is not a port or a driven internal wire` | a gate or register pin, including a `reg/4` reset pin, names a missing net |
 | `input ... is driven by a gate or register` | a gate or register drives an input port |
 | `combinational loop: a -> b -> a` | the named wires form a loop of gates with no register in it |
-| `clock ... is driven by a gate` | a register's clock is a gate output |
+| `clock ... is driven by a gate` | a register's clock is a gate output; `--allow-gated-clocks` accepts it |
 | `clock ... is an output port` | a register's clock is declared as an output |
 | `reset ... is an output port` | a `reg/4` reset is declared as an output |
 | `port ... has width ...` | a port no gate or register uses has width other than 1 |

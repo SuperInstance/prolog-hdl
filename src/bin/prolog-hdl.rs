@@ -1,7 +1,7 @@
 //! Compile a Prolog hardware query, or lift a module back to facts.
 //!
 //! ```text
-//! prolog-hdl compile FILE [--query GOAL] [--out FILE] [--proof FILE] [--steps N] [--depth N]
+//! prolog-hdl compile FILE [--query GOAL] [--out FILE] [--proof FILE] [--steps N] [--depth N] [--allow-gated-clocks]
 //! prolog-hdl lift FILE
 //! ```
 
@@ -9,7 +9,7 @@ use std::env;
 use std::fs;
 use std::process;
 
-use prolog_hdl::{compile, facts, lift, Budget};
+use prolog_hdl::{compile_with, facts, lift, Budget, Rules};
 
 fn main() {
     let mut args = env::args().skip(1);
@@ -19,7 +19,7 @@ fn main() {
         "lift" => cmd_lift(args.collect()),
         _ => {
             eprintln!(
-                "usage: prolog-hdl compile FILE [--query GOAL] [--out FILE] [--proof FILE] [--steps N] [--depth N]"
+                "usage: prolog-hdl compile FILE [--query GOAL] [--out FILE] [--proof FILE] [--steps N] [--depth N] [--allow-gated-clocks]"
             );
             eprintln!("       prolog-hdl lift FILE");
             2
@@ -50,7 +50,10 @@ fn cmd_compile(args: Vec<String>) -> i32 {
             return 2;
         }
     };
-    match compile(&source, query.as_deref(), budget) {
+    let rules = Rules {
+        allow_gated_clocks: args.iter().any(|a| a == "--allow-gated-clocks"),
+    };
+    match compile_with(&source, query.as_deref(), budget, rules) {
         Ok(compiled) => {
             if let Some(path) = out {
                 if let Err(err) = fs::write(&path, &compiled.verilog) {
