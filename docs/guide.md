@@ -2,7 +2,7 @@
 
 ## The query derives hardware
 
-A successful query is not a printed netlist. The engine runs the query, and every ground `port`, `gate`, or `reg` goal becomes one node. If the query succeeds and derives no hardware goal, `compile` returns an error. A knowledge-base question such as `parent(tom, bob)` belongs in `closed-kb`, not here.
+A successful query is not a printed netlist. The engine runs the query, and every ground `port`, `gate`, or `reg` goal becomes one node. If the query succeeds and derives no hardware goal, `compile` returns an error. A knowledge-base question such as `parent(tom, bob)` belongs in `closed-kb`, not here. Prolog is not a RAG replacement.
 
 ## First success
 
@@ -22,7 +22,7 @@ previous_hash | step | rule | goal
 
 The seed string is `prolog-hdl`. The same source and query produce the same tip hash. A changed query can produce the same gates and a different chain, because the recorded goals differ.
 
-The hash shows that this derivation record was produced. The SHA-256 chain remains a derivation record. It does not show that the Verilog meets a timing limit, that Icarus is correct, or that a board was wired to those port names.
+The hash shows that this derivation record was produced. The SHA-256 chain remains a derivation record. It does not show that the Verilog meets a timing limit, that Icarus is correct, or that a board was wired to those port names. The half-adder compile of `examples/half_adder.pl` ends at tip `52199d50d7b30e404e088c6c3de3270b26ae797d82830e28f2677bbb8ff5bb34`. That tip is a derivation record.
 
 ## Legality
 
