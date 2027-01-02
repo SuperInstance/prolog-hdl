@@ -221,7 +221,96 @@ pub fn check(design: &Design) -> Result<(), String> {
         }
     }
 
-    Ok(())
+    // Every pin is one bit, so a wider port can only be one that nothing uses.
+    for (name, (_, width)) in &ports {
+        if *width != 1 {
+            return Err(format!("port {name} has width {width}"));
+        }
+    }
+    if !ports.values().any(|(d, _)| *d == Direction::Output) {
+        return Err(format!("module {} has no output port", design.module));
+    }
+
+    synchronous(design, &ports)
+}
+
+/// Refuse a netlist whose registers and gates do not make one synchronous circuit.
+fn synchronous(design: &Design, ports: &BTreeMap<&str, (Direction, u32)>) -> Result<(), String> {
+    let gates: BTreeMap<&str, &[String]> = design
+        .nodes
+        .iter()
+        .filter_map(|node| match node {
+            Node::Gate { inputs, output, .. } => Some((output.as_str(), inputs.as_slice())),
+            _ => None,
+        })
+        .collect();
+    let is_output = |name: &str| matches!(ports.get(name), Some((Direction::Output, _)));
+
+    for node in &design.nodes {
+        if let Node::Reg { clk, reset, .. } = node {
+            if is_output(clk) {
+                return Err(format!("clock {clk} is an output port"));
+            }
+            // A register may make a clock, as a divider does. A gate's output can glitch.
+            if gates.contains_key(clk.as_str()) {
+                return Err(format!("clock {clk} is driven by a gate"));
+            }
+            if let Some(reset) = reset.as_deref().filter(|name| is_output(name)) {
+                return Err(format!("reset {reset} is an output port"));
+            }
+        }
+    }
+
+    match combinational_loop(&gates) {
+        Some(wires) => Err(format!("combinational loop: {}", wires.join(" -> "))),
+        None => Ok(()),
+    }
+}
+
+/// The wires of one loop of gates, in the direction the signal flows, with the first repeated.
+fn combinational_loop<'a>(gates: &BTreeMap<&'a str, &'a [String]>) -> Option<Vec<&'a str>> {
+    // Settle every gate whose inputs are settled. A loop, and whatever it feeds, never settles.
+    let mut waiting: BTreeMap<&str, usize> = BTreeMap::new();
+    let mut readers: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    for (output, inputs) in gates {
+        let made_by_gates = inputs.iter().filter(|i| gates.contains_key(i.as_str()));
+        waiting.insert(output, made_by_gates.clone().count());
+        for input in made_by_gates {
+            readers.entry(input).or_default().push(output);
+        }
+    }
+    let mut settled: Vec<&str> = waiting
+        .iter()
+        .filter_map(|(name, count)| (*count == 0).then_some(*name))
+        .collect();
+    while let Some(name) = settled.pop() {
+        waiting.remove(name);
+        for reader in readers.get(name).into_iter().flatten() {
+            let count = waiting.get_mut(reader)?;
+            *count -= 1;
+            if *count == 0 {
+                settled.push(reader);
+            }
+        }
+    }
+
+    // Each gate left has an input that is left, so walking back must come round.
+    let mut path: Vec<&str> = vec![waiting.keys().next()?];
+    loop {
+        let (_, inputs) = gates.get_key_value(path.last()?)?;
+        let (back, _) = inputs
+            .iter()
+            .find_map(|input| waiting.get_key_value(input.as_str()))?;
+        if let Some(start) = path.iter().position(|name| name == back) {
+            let mut wires = path.split_off(start);
+            wires.reverse();
+            let first = wires.iter().enumerate().min_by_key(|(_, name)| **name)?.0;
+            wires.rotate_left(first);
+            wires.push(wires[0]);
+            return Some(wires);
+        }
+        path.push(back);
+    }
 }
 
 fn pins(node: &Node) -> Vec<&str> {
