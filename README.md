@@ -91,6 +91,9 @@ that assign. `half_adder.proof` is the full chain.
 This is an audit trail of the derivation. The SHA-256 chain remains a
 derivation record. It is not a formal proof that the Verilog meets a
 timing or safety property. A legal scalar netlist is not a timing proof.
+The half-adder compile of `examples/half_adder.pl` ends at tip
+`52199d50d7b30e404e088c6c3de3270b26ae797d82830e28f2677bbb8ff5bb34`.
+That tip is a derivation record.
 
 ## What the logic engine accepts
 
@@ -177,7 +180,7 @@ Emit the Verilog, then simulate the vectors that matter. For the half adder, tha
 
 | Job | Crate |
 |---|---|
-| Lift GGA, DPT, or DBT sentences into facts | `nmea-lift` |
+| Lift GGA, DPT, DBT, or RMC sentences into facts | `nmea-lift` |
 | Query facts and name a missing goal | `closed-kb` |
 | Check a Boolean predicate on every encoding | `frozen-guard` |
 | Hold an output low after a fault tick | `clock-step` |
@@ -191,7 +194,7 @@ These crates do not depend on each other. A caller passes text or Booleans from 
 1. Use this crate only when the query derives `port`, `gate`, or `reg`.
 2. Keep the `.proof` file with the `.v` file.
 3. Do not describe the hash chain as a timing or safety proof. A legal netlist is not a timing proof. The SHA-256 chain remains a derivation record.
-4. If the query is a fact lookup, use `closed-kb`. This engine reports `query derived no hardware`, or `query failed` with the failing subgoal named.
+4. If the query is a fact lookup, use `closed-kb`. Prolog is not a RAG replacement. This engine reports `query derived no hardware`, or `query failed` with the failing subgoal named.
 5. Read [docs/guide.md](docs/guide.md) and [docs/agents.md](docs/agents.md).
 
 ## License
