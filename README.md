@@ -77,7 +77,8 @@ neither a port nor a driven internal wire. It also refuses a loop made
 only of gates, a clock driven by a gate, a clock or reset declared as an
 output port, any port wider than 1, and a module with no output port. A
 loop through a register is legal, and so is a clock that comes from a
-register or a reset made by a gate. A source with no
+register or a reset made by a gate. `--allow-gated-clocks`, or `compile_with`
+and `Rules`, accepts a clock driven by a gate. A source with no
 `:- module(Name).` defaults to `design`, which is reserved, so that
 compile is refused. Icarus Verilog 12.0 also rejects `logic` as an
 identifier, so that name is refused too. The reset pin of `reg/4` is

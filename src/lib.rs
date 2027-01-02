@@ -52,7 +52,7 @@ mod term;
 pub mod ir;
 
 pub use ir::{Design, Direction, Node, ProofStep};
-pub use legal::check;
+pub use legal::{check, check_with, Rules};
 pub use lift::{facts, lift};
 pub use logic::{derive, Budget};
 pub use lower::{lower, Lowered};
@@ -74,6 +74,16 @@ pub struct Compiled {
 ///
 /// An illegal scalar netlist returns an error and writes no Verilog.
 pub fn compile(source: &str, query: Option<&str>, budget: Budget) -> Result<Compiled, String> {
+    compile_with(source, query, budget, Rules::default())
+}
+
+/// [`compile`], under the given legality rules.
+pub fn compile_with(
+    source: &str,
+    query: Option<&str>,
+    budget: Budget,
+    rules: Rules,
+) -> Result<Compiled, String> {
     let program = parse_program(source)?;
     let query = match query {
         Some(text) => parse_query(text)?,
@@ -83,7 +93,7 @@ pub fn compile(source: &str, query: Option<&str>, budget: Budget) -> Result<Comp
             .ok_or_else(|| "no query: pass one, or add :- query(...).".to_string())?,
     };
     let design = derive(&program, &query, budget)?;
-    check(&design)?;
+    check_with(&design, rules)?;
     let lowered = lower(&design)?;
     Ok(Compiled {
         design,

@@ -144,10 +144,23 @@ fn reserved(name: &str) -> bool {
     RESERVED.binary_search(&name).is_ok()
 }
 
+/// Which questionable designs to accept. The default accepts none.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Rules {
+    /// Let a gate drive a register's clock, as clock gating does. A gate's output can glitch,
+    /// and this crate does not check that the enable is held steady.
+    pub allow_gated_clocks: bool,
+}
+
 /// Refuse an illegal scalar netlist.
 ///
 /// Each refusal is a distinct error. On success the design is unchanged.
 pub fn check(design: &Design) -> Result<(), String> {
+    check_with(design, Rules::default())
+}
+
+/// [`check`], under the given rules.
+pub fn check_with(design: &Design, rules: Rules) -> Result<(), String> {
     if reserved(&design.module) {
         return Err(format!(
             "module name {} is a Verilog reserved identifier",
@@ -231,11 +244,15 @@ pub fn check(design: &Design) -> Result<(), String> {
         return Err(format!("module {} has no output port", design.module));
     }
 
-    synchronous(design, &ports)
+    synchronous(design, &ports, rules)
 }
 
 /// Refuse a netlist whose registers and gates do not make one synchronous circuit.
-fn synchronous(design: &Design, ports: &BTreeMap<&str, (Direction, u32)>) -> Result<(), String> {
+fn synchronous(
+    design: &Design,
+    ports: &BTreeMap<&str, (Direction, u32)>,
+    rules: Rules,
+) -> Result<(), String> {
     let gates: BTreeMap<&str, &[String]> = design
         .nodes
         .iter()
@@ -252,7 +269,7 @@ fn synchronous(design: &Design, ports: &BTreeMap<&str, (Direction, u32)>) -> Res
                 return Err(format!("clock {clk} is an output port"));
             }
             // A register may make a clock, as a divider does. A gate's output can glitch.
-            if gates.contains_key(clk.as_str()) {
+            if !rules.allow_gated_clocks && gates.contains_key(clk.as_str()) {
                 return Err(format!("clock {clk} is driven by a gate"));
             }
             if let Some(reset) = reset.as_deref().filter(|name| is_output(name)) {
