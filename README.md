@@ -73,7 +73,11 @@ module name or a net name is a Verilog reserved identifier, the same
 port name is declared twice, two gates or a gate and a register drive
 one wire, an output port has no gate or register driver, a gate or
 register pin has width other than 1, or a pin names a net that is
-neither a port nor a driven internal wire. A source with no
+neither a port nor a driven internal wire. It also refuses a loop made
+only of gates, a clock driven by a gate, a clock or reset declared as an
+output port, any port wider than 1, and a module with no output port. A
+loop through a register is legal, and so is a clock that comes from a
+register or a reset made by a gate. A source with no
 `:- module(Name).` defaults to `design`, which is reserved, so that
 compile is refused. Icarus Verilog 12.0 also rejects `logic` as an
 identifier, so that name is refused too. The reset pin of `reg/4` is
